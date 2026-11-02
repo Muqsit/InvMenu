@@ -49,7 +49,8 @@ final class ActorInvMenuGraphic implements InvMenuGraphic{
 			[],
 			$metadata,
 			new PropertySyncData([], []),
-			[]
+			[],
+			null
 		));
 	}
 
