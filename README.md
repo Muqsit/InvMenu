@@ -1,5 +1,5 @@
 # InvMenu
-![CI](https://github.com/Muqsit/InvMenu/actions/workflows/ci.yml/badge.svg?branch=master)
+![CI](https://github.com/Muqsit/InvMenu/actions/workflows/ci.yaml/badge.svg?branch=pm5)
 ![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/Muqsit/73db18108f8f74cb639a5d00a4e2f35c/raw/invmenu.json)
 
 Create and manage virtual inventories in PocketMine-MP.
