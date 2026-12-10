@@ -4,55 +4,40 @@ declare(strict_types=1);
 
 namespace muqsit\invmenu\session;
 
-use BadMethodCallException;
 use Closure;
 use muqsit\invmenu\InvMenu;
 use muqsit\invmenu\InvMenuHandler;
 use muqsit\invmenu\session\network\PlayerNetwork;
-use muqsit\invmenu\type\graphic\VirtualInvMenuGraphic;
 use pocketmine\block\inventory\BlockInventory;
 use pocketmine\inventory\Inventory;
-use pocketmine\network\mcpe\protocol\ClientboundPacket;
-use pocketmine\network\mcpe\protocol\ContainerClosePacket;
 use pocketmine\network\mcpe\protocol\ContainerOpenPacket;
 use pocketmine\network\mcpe\protocol\types\BlockPosition;
 use pocketmine\network\mcpe\protocol\types\inventory\WindowTypes;
-use pocketmine\scheduler\ClosureTask;
-use pocketmine\scheduler\TaskHandler;
-use function assert;
 
 final class PlayerWindowDispatcher{
 
-	public const STATE_SENDING = 0;
-	public const STATE_FINALIZING = 1;
-	public const STATE_COMPLETED = 2;
-
-	private ?TaskHandler $task_handler = null;
+	private ?Closure $task_handler = null;
 	private ?Closure $container_open_callback = null;
-
-	private ?int $window_id = null;
-
-	/** @var list<ClientboundPacket> */
-	private array $packets;
 
 	/** @var list<Closure(bool) : void> */
 	private array $callbacks = [];
 
 	public ?bool $result = null;
-	public int $n_finalization_acks = 0;
-	public int $state = self::STATE_SENDING;
 
 	/** @var array{InvMenu, string|null, Closure|null}|null */
 	public ?array $after_finalization = null;
 
 	public function __construct(
 		readonly public PlayerSession $session,
-		readonly public InvMenuInfo $info,
-		public int $retry_timeo = 20, // ticks
-		public int $finalization_timeo = 20 // ticks
-	){
-		$info->graphic->send($session->player, $info->graphic_name);
-		$session->network->waitUntil(PlayerNetwork::DELAY_TYPE_OPERATION, $info->graphic->getAnimationDuration(), function(bool $success) : void{
+		readonly public InvMenuInfo $info
+	){}
+
+	public function start() : void{
+		$this->info->graphic->send($this->session->player, $this->info->graphic_name);
+		$this->session->network->waitUntil(PlayerNetwork::DELAY_TYPE_OPERATION, $this->info->graphic->getAnimationDuration(), function(bool $success) : void{
+			if($this->result !== null){
+				return;
+			}
 			$success = $success && $this->registerContainerOpenCallbacks();
 			$success = $success && $this->info->graphic->sendInventory($this->session->player, $this->info->menu->getInventory());
 			if($success){
@@ -97,9 +82,8 @@ final class PlayerWindowDispatcher{
 				}
 			}
 
-			$this->window_id = $window_id;
-			$this->packets = $packets;
-			$this->task_handler = InvMenuHandler::getRegistrant()->getScheduler()->scheduleRepeatingTask(new ClosureTask($this->run(...)), 1);
+			// finish after InventoryManager sends open packet and registers inventory
+			$this->task_handler = InvMenuHandler::defer(fn() => $this->setResult($this->session->player->isConnected() && $this->session->current === $this->info));
 			return $packets;
 		};
 		// Take priority over other container open callbacks.
@@ -110,58 +94,44 @@ final class PlayerWindowDispatcher{
 		return true;
 	}
 
-	public function run() : void{
-		if($this->info->graphic instanceof VirtualInvMenuGraphic){
-			$this->setResult(true);
-			return;
-		}
-		if(--$this->retry_timeo < 0 || !$this->session->player->isConnected()){
-			$this->setResult(false);
-			return;
-		}
-
-		assert($this->window_id !== null);
-		$session = $this->session->player->getNetworkSession();
-		$session->sendDataPacket(ContainerClosePacket::create($this->window_id, WindowTypes::CONTAINER, false));
-		$this->n_finalization_acks++;
-		foreach($this->packets as $packet){
-			$session->sendDataPacket($packet);
-		}
-	}
-
 	public function setResult(bool $result) : void{
+		if($this->result !== null){
+			return;
+		}
 		$this->result = $result;
+		if($this->task_handler !== null){
+			($this->task_handler)();
+			$this->task_handler = null;
+		}
+		$player = $this->session->player;
+		if($this->container_open_callback !== null){
+			$player->getNetworkSession()->getInvManager()?->getContainerOpenCallbacks()->remove($this->container_open_callback);
+			$this->container_open_callback = null;
+		}
 		if(!$result){
-			// this belongs here so we do not end up calling inventory close listener on failed dispatches
-			$this->session->current = null;
-		}
-		$this->task_handler?->cancel();
-		$this->task_handler = null;
-		if($this->session->player->isConnected()){
-			$manager = $this->session->player->getNetworkSession()->getInvManager();
-			if($this->container_open_callback !== null){
-				$manager?->getContainerOpenCallbacks()->remove($this->container_open_callback);
-			}
-			if($result){
-				$this->session->player->getNetworkSession()->getInvManager()?->syncContents($this->info->menu->getInventory());
-			}else{
-				if($this->window_id !== null){
-					$this->session->player->removeCurrentWindow();
-					$manager?->onClientRemoveWindow($this->window_id); // for 'dirty' sends - when we send container but wait for graphic
+			if($this->session->current === $this->info){
+				$this->session->current = null;
+				if($player->getCurrentWindow() === $this->info->menu->getInventory()){
+					$player->removeCurrentWindow();
 				}
-				$this->info->graphic->remove($this->session->player);
+			}
+			if($player->isConnected()){
+				$this->info->graphic->remove($player);
 			}
 		}
-		$this->container_open_callback = null;
 		foreach($this->callbacks as $callback){
 			$callback($result);
 		}
 		$this->callbacks = [];
-		$this->state = self::STATE_FINALIZING;
-		if($this->n_finalization_acks > 0){
-			$this->task_handler = InvMenuHandler::getRegistrant()->getScheduler()->scheduleDelayedTask(new ClosureTask($this->finalize(...)), $this->finalization_timeo);
-		}else{
-			$this->finalize();
+		$this->session->dispatcher = null;
+		if($this->after_finalization !== null){
+			[$menu, $name, $callback] = $this->after_finalization;
+			$this->after_finalization = null;
+			if($player->isConnected()){
+				$menu->send($player, $name, $callback);
+			}elseif($callback !== null){
+				$callback(false);
+			}
 		}
 	}
 
@@ -177,29 +147,10 @@ final class PlayerWindowDispatcher{
 	}
 
 	public function finalize() : void{
-		if($this->result === null){
-			$this->setResult(false);
-		}
-		$this->task_handler?->cancel();
-		$this->task_handler = null;
-		$this->state = self::STATE_COMPLETED;
-		$this->n_finalization_acks = 0;
-		if($this->session->dispatcher === $this){
-			$this->session->dispatcher = null;
-		}
-		if($this->after_finalization !== null){
-			if($this->session->player->isConnected()){
-				[$menu, $name, $cb] = $this->after_finalization;
-				$menu->send($this->session->player, $name, $cb);
-			}elseif($this->after_finalization[2] !== null){
-				$this->after_finalization[2](false);
-			}
-		}
-		$this->after_finalization = null;
+		$this->setResult(false);
 	}
 
 	public function then(InvMenu $menu, ?string $name, ?Closure $callback) : void{
-		$this->state !== self::STATE_COMPLETED || throw new BadMethodCallException("No need to call then() on completed dispatcher");
 		if($this->after_finalization !== null && $this->after_finalization[2] !== null){
 			$this->after_finalization[2](false);
 		}

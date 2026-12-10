@@ -7,7 +7,6 @@ namespace muqsit\invmenu\type\util;
 use muqsit\invmenu\type\util\builder\ActorFixedInvMenuTypeBuilder;
 use muqsit\invmenu\type\util\builder\BlockActorFixedInvMenuTypeBuilder;
 use muqsit\invmenu\type\util\builder\BlockFixedInvMenuTypeBuilder;
-use muqsit\invmenu\type\util\builder\DoublePairableBlockActorFixedInvMenuTypeBuilder;
 
 final class InvMenuTypeBuilders{
 
@@ -21,9 +20,5 @@ final class InvMenuTypeBuilders{
 
 	public static function BLOCK_FIXED() : BlockFixedInvMenuTypeBuilder{
 		return new BlockFixedInvMenuTypeBuilder();
-	}
-
-	public static function DOUBLE_PAIRABLE_BLOCK_ACTOR_FIXED() : DoublePairableBlockActorFixedInvMenuTypeBuilder{
-		return new DoublePairableBlockActorFixedInvMenuTypeBuilder();
 	}
 }

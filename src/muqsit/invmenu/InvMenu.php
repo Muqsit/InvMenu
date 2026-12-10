@@ -126,14 +126,13 @@ class InvMenu implements InvMenuTypeIds{
 	 * @param (Closure(bool) : void)|null $callback
 	 */
 	final public function send(Player $player, ?string $name = null, ?Closure $callback = null) : void{
-		$player->removeCurrentWindow();
-
 		$session = InvMenuHandler::getPlayerManager()->get($player);
 		if($session->dispatcher !== null){
 			$session->dispatcher->then($this, $name, $callback);
 			return;
 		}
 
+		$player->removeCurrentWindow();
 		$graphic = $this->type->createGraphic($this, $player);
 		if($graphic === null){
 			if($callback !== null){
@@ -142,10 +141,11 @@ class InvMenu implements InvMenuTypeIds{
 			return;
 		}
 
-		$session->dispatcher = new PlayerWindowDispatcher($session, new InvMenuInfo($this, $graphic, $name));
+		$session->dispatcher = $dispatcher = new PlayerWindowDispatcher($session, new InvMenuInfo($this, $graphic, $name));
 		if($callback !== null){
-			$session->dispatcher->addCallback($callback);
+			$dispatcher->addCallback($callback);
 		}
+		$dispatcher->start();
 	}
 
 	public function handleInventoryTransaction(Player $player, Item $out, Item $in, SlotChangeAction $action, InventoryTransaction $transaction) : InvMenuTransactionResult{
