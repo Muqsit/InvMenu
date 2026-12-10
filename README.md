@@ -1,11 +1,15 @@
 # InvMenu
+![CI](https://github.com/Muqsit/InvMenu/actions/workflows/ci.yml/badge.svg?branch=master)
+![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/Muqsit/73db18108f8f74cb639a5d00a4e2f35c/raw/invmenu.json)
+
 Create and manage virtual inventories in PocketMine-MP.
 
 ## Installation and setup
 Download the compiled .phar file from [releases](https://github.com/Muqsit/InvMenu/releases) and place it in your
 `virions/` folder. Read [installation](https://github.com/Muqsit/InvMenu/wiki/Installation) and
 [using in a plugin](https://github.com/Muqsit/InvMenu/wiki/Using-InvMenu-in-a-plugin) for a more elaborate guide on how
-to setup InvMenu library.
+to setup InvMenu library. Applications, examples, tutorials and featured projects using InvMenu can be found in the
+[wiki](https://github.com/Muqsit/InvMenu/wiki/InvMenu-v4.0).
 
 > [!NOTE]
 > You must register `InvMenuHandler` before using InvMenu.
@@ -222,6 +226,7 @@ $menu = new InvMenu(new VirtualInvMenuType($size));
 $menu->send($sender);
 ```
 
-## InvMenu Wiki
-Applications, examples, tutorials and featured projects using InvMenu can be found on the [InvMenu Wiki](https://github.com/Muqsit/InvMenu/wiki/InvMenu-v4.0).
-
+## Conrtributors
+<a href="https://github.com/Muqsit/InvMenu/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=Muqsit/InvMenu" />
+</a>

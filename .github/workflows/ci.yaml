@@ -1,0 +1,166 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Integration (PHP ${{ matrix.php }})${{ matrix.php == '8.4' && ' [C]' || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Axolotl
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 https://github.com/axolotl-pm/PHP-Binaries/releases/download/pm5-php-${{ matrix.php }}-latest/PHP-${{ matrix.php }}-Linux-x86_64-PM5.tar.gz | tar -xz -C "$RUNNER_TEMP"
+          runtime="$RUNNER_TEMP/bin/php7"
+          printf '\nextension_dir="%s"\n' "$runtime/lib/php/extensions/$(ls "$runtime/lib/php/extensions")" >> "$runtime/bin/php.ini"
+          echo "PM_PHP=$runtime/bin/php" >> "$GITHUB_ENV"
+          echo "PHPRC=$runtime/bin/php.ini" >> "$GITHUB_ENV"
+          echo "$runtime/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare Golem test plugin
+        shell: bash
+        run: |
+          git clone --depth 1 --branch main https://github.com/Cosmoverse/golem.git "$RUNNER_TEMP/golem"
+          fixture="$RUNNER_TEMP/invmenu-test"
+          mkdir -p "$fixture/src" "$fixture/tests"
+          cp tests/fixture/plugin.yml "$fixture/"
+          cp -R src/. tests/fixture/src/. "$fixture/src/"
+          cp tests/*Test.php "$fixture/tests/"
+
+      - name: Run Golem tests
+        env:
+          COVERAGE: ${{ matrix.php == '8.4' && '1' || '0' }}
+        shell: bash
+        run: |
+          args=(--path="$RUNNER_TEMP/invmenu-test" --pocketmine=axolotl-pm/PocketMine-MP --php="$PM_PHP" --timeout=120)
+          if [[ "$COVERAGE" == 1 ]]; then
+            args+=(--coverage-clover="$RUNNER_TEMP/coverage.xml")
+          fi
+          "$PM_PHP" "$RUNNER_TEMP/golem/bin/golem" "${args[@]}"
+
+      - name: Build virion PHAR
+        if: matrix.php == '8.4'
+        id: build
+        uses: AxolotlBucketLabs/DevTools@latest
+        with:
+          type: virion
+          output: build
+
+      - name: Name release asset
+        if: matrix.php == '8.4'
+        env:
+          PHAR: ${{ steps.build.outputs.phar }}
+          VERSION: ${{ steps.build.outputs.artifact-version }}
+        run: |
+          test -f "$PHAR"
+          test -n "$VERSION"
+          mkdir -p dist
+          php -d phar.readonly=0 -r '
+            $source = new Phar($argv[1]);
+            $native = new Phar($argv[2]);
+            $native->startBuffering();
+            $prefix = "phar://" . $source->getPath() . "/";
+            foreach(new RecursiveIteratorIterator($source) as $file){
+              $native->addFromString(substr($file->getPathname(), strlen($prefix)), $file->getContent());
+            }
+            $native->setStub($source->getStub());
+            $native->setSignatureAlgorithm(Phar::SHA256);
+            $native->stopBuffering();
+            unset($native);
+            file_put_contents($argv[2], gzencode(file_get_contents($argv[2]), 9));
+          ' "$PHAR" "dist/InvMenu_v${VERSION}.phar"
+
+      - name: Validate virion
+        if: matrix.php == '8.4'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p smoke/{plugins,virions}
+          gh release download -R axolotl-pm/PocketMine-MP -p PocketMine-MP.phar -D smoke
+          gh release download -R AxolotlBucketLabs/DevTools -p 'DevTools-*.phar' -D smoke/plugins
+          cp dist/*.phar smoke/virions/
+          cd smoke
+          printf 'level-type=void\nserver-port=0\n' > server.properties
+          printf 'stop\n' | timeout 90s "$PM_PHP" PocketMine-MP.phar --no-wizard --disable-ansi | tee startup.log
+          grep -Ei 'loaded.*InvMenu' startup.log
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.php == '8.4'
+        with:
+          name: InvMenu
+          path: dist/*.phar
+          if-no-files-found: error
+
+      - name: Update coverage badge
+        if: matrix.php == '8.4' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && vars.GIST_ID != ''
+        env:
+          GH_TOKEN: ${{ secrets.GIST_TOKEN }}
+          GIST_ID: ${{ vars.GIST_ID }}
+        shell: bash
+        run: |
+          coverage=$(python3 - "$RUNNER_TEMP/coverage.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          lines = [line for file in ET.parse(sys.argv[1]).findall('.//file')
+                   if '/src/muqsit/invmenu/' in file.attrib['name']
+                   for line in file.findall('line') if line.attrib['type'] == 'stmt']
+          if not lines:
+              raise SystemExit('No InvMenu coverage data')
+          print(f"{100 * sum(int(line.attrib['count']) > 0 for line in lines) / len(lines):.2f}%")
+          PY
+          )
+          jq -n --arg coverage "$coverage" '{
+            files: {
+              "invmenu.json": {
+                content: ({
+                  schemaVersion: 1,
+                  label: "coverage",
+                  message: $coverage,
+                  color: (
+                    ($coverage | rtrimstr("%") | tonumber) as $p |
+                    if $p >= 90 then "brightgreen"
+                    elif $p >= 80 then "green"
+                    elif $p >= 70 then "yellowgreen"
+                    elif $p >= 60 then "yellow"
+                    else "red"
+                    end
+                  )
+                } | tojson)
+              }
+            }
+          }' | gh api --method PATCH "gists/$GIST_ID" --input - --silent
+
+  release:
+    if: github.event_name == 'release'
+    needs: integration
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: InvMenu
+
+      - name: Attach PHAR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$RELEASE_TAG" InvMenu_v*.phar --repo "$GITHUB_REPOSITORY"
