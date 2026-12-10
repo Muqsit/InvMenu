@@ -14,7 +14,8 @@ final class WindowTypeInvMenuGraphicNetworkTranslator implements InvMenuGraphicN
 		readonly private int $window_type
 	){}
 
-	public function translate(PlayerSession $session, InvMenuInfo $current, ContainerOpenPacket $packet) : void{
+	public function translate(PlayerSession $session, InvMenuInfo $current, ContainerOpenPacket $packet) : ContainerOpenPacket{
 		$packet->windowType = $this->window_type;
+		return $packet;
 	}
 }

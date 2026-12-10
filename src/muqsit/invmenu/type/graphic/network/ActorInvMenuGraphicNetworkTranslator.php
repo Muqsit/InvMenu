@@ -15,8 +15,9 @@ final class ActorInvMenuGraphicNetworkTranslator implements InvMenuGraphicNetwor
 		readonly private int $actor_runtime_id
 	){}
 
-	public function translate(PlayerSession $session, InvMenuInfo $current, ContainerOpenPacket $packet) : void{
+	public function translate(PlayerSession $session, InvMenuInfo $current, ContainerOpenPacket $packet) : ContainerOpenPacket{
 		$packet->actorUniqueId = $this->actor_runtime_id;
 		$packet->blockPosition = new BlockPosition(0, 0, 0);
+		return $packet;
 	}
 }

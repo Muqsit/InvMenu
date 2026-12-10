@@ -17,19 +17,8 @@ final class InvMenuTypeRegistry{
 	private array $identifiers = [];
 
 	public function __construct(){
-		$this->register(InvMenuTypeIds::TYPE_CHEST, InvMenuTypeBuilders::BLOCK_ACTOR_FIXED()
-			->setBlock(VanillaBlocks::CHEST())
-			->setSize(27)
-			->setBlockActorId("Chest")
-		->build());
-
-		$this->register(InvMenuTypeIds::TYPE_DOUBLE_CHEST, InvMenuTypeBuilders::DOUBLE_PAIRABLE_BLOCK_ACTOR_FIXED()
-			->setBlock(VanillaBlocks::CHEST())
-			->setSize(54)
-			->setBlockActorId("Chest")
-			->setAnimationDuration(1)
-		->build());
-
+		$this->register(InvMenuTypeIds::TYPE_CHEST, new VirtualInvMenuType(27));
+		$this->register(InvMenuTypeIds::TYPE_DOUBLE_CHEST, new VirtualInvMenuType(54));
 		$this->register(InvMenuTypeIds::TYPE_HOPPER, InvMenuTypeBuilders::BLOCK_ACTOR_FIXED()
 			->setBlock(VanillaBlocks::HOPPER())
 			->setSize(5)

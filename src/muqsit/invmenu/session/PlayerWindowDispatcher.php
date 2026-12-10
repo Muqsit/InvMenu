@@ -9,6 +9,7 @@ use Closure;
 use muqsit\invmenu\InvMenu;
 use muqsit\invmenu\InvMenuHandler;
 use muqsit\invmenu\session\network\PlayerNetwork;
+use muqsit\invmenu\type\graphic\VirtualInvMenuGraphic;
 use pocketmine\block\inventory\BlockInventory;
 use pocketmine\inventory\Inventory;
 use pocketmine\network\mcpe\protocol\ClientboundPacket;
@@ -90,9 +91,9 @@ final class PlayerWindowDispatcher{
 				new BlockPosition(0, 0, 0)
 			)];
 
-			foreach($packets as $packet){
+			foreach($packets as $index => $packet){
 				if($packet instanceof ContainerOpenPacket){
-					$translator->translate($this->session, $this->info, $packet);
+					$packets[$index] = $translator->translate($this->session, $this->info, $packet);
 				}
 			}
 
@@ -110,6 +111,10 @@ final class PlayerWindowDispatcher{
 	}
 
 	public function run() : void{
+		if($this->info->graphic instanceof VirtualInvMenuGraphic){
+			$this->setResult(true);
+			return;
+		}
 		if(--$this->retry_timeo < 0 || !$this->session->player->isConnected()){
 			$this->setResult(false);
 			return;

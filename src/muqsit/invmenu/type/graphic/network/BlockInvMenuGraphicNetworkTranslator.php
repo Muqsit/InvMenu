@@ -21,10 +21,11 @@ final class BlockInvMenuGraphicNetworkTranslator implements InvMenuGraphicNetwor
 	private function __construct(){
 	}
 
-	public function translate(PlayerSession $session, InvMenuInfo $current, ContainerOpenPacket $packet) : void{
+	public function translate(PlayerSession $session, InvMenuInfo $current, ContainerOpenPacket $packet) : ContainerOpenPacket{
 		$graphic = $current->graphic;
 		$graphic instanceof PositionedInvMenuGraphic || throw new InvalidArgumentException("Expected " . PositionedInvMenuGraphic::class . ", got " . $graphic::class);
 		$pos = $graphic->getPosition();
 		$packet->blockPosition = new BlockPosition((int) $pos->x, (int) $pos->y, (int) $pos->z);
+		return $packet;
 	}
 }

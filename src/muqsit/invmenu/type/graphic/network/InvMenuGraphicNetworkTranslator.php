@@ -6,9 +6,10 @@ namespace muqsit\invmenu\type\graphic\network;
 
 use muqsit\invmenu\session\InvMenuInfo;
 use muqsit\invmenu\session\PlayerSession;
+use pocketmine\network\mcpe\protocol\ClientboundPacket;
 use pocketmine\network\mcpe\protocol\ContainerOpenPacket;
 
 interface InvMenuGraphicNetworkTranslator{
 
-	public function translate(PlayerSession $session, InvMenuInfo $current, ContainerOpenPacket $packet) : void;
+	public function translate(PlayerSession $session, InvMenuInfo $current, ContainerOpenPacket $packet) : ClientboundPacket;
 }

@@ -17,9 +17,10 @@ final class MultiInvMenuGraphicNetworkTranslator implements InvMenuGraphicNetwor
 		readonly private array $translators
 	){}
 
-	public function translate(PlayerSession $session, InvMenuInfo $current, ContainerOpenPacket $packet) : void{
+	public function translate(PlayerSession $session, InvMenuInfo $current, ContainerOpenPacket $packet) : ContainerOpenPacket{
 		foreach($this->translators as $translator){
-			$translator->translate($session, $current, $packet);
+			$packet = $translator->translate($session, $current, $packet);
 		}
+		return $packet;
 	}
 }
