@@ -19,6 +19,8 @@ final class InvMenuTypeRegistry{
 	public function __construct(){
 		$this->register(InvMenuTypeIds::TYPE_CHEST, new VirtualInvMenuType(27));
 		$this->register(InvMenuTypeIds::TYPE_DOUBLE_CHEST, new VirtualInvMenuType(54));
+
+		// TODO: map this to `new VirtualInvMenuType(5)` once the game center-aligns 5-slot inventory row
 		$this->register(InvMenuTypeIds::TYPE_HOPPER, InvMenuTypeBuilders::BLOCK_ACTOR_FIXED()
 			->setBlock(VanillaBlocks::HOPPER())
 			->setSize(5)
