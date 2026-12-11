@@ -76,7 +76,8 @@ final class InvMenuEventHandler implements Listener{
 				}
 			}
 		}elseif($packet instanceof ItemStackRequestPacket){
-			$player = $event->getOrigin()->getPlayer();
+			$origin = $event->getOrigin();
+			$player = $origin->getPlayer();
 			if($player !== null && $this->player_manager->getNullable($player)?->current?->graphic instanceof VirtualInvMenuGraphic){
 				foreach($packet->getRequests() as $request){
 					foreach($request->getActions() as $action){
@@ -134,7 +135,19 @@ final class InvMenuEventHandler implements Listener{
 				if(count($targets) !== 1){
 					break;
 				}
-				if(!isset($this->closing_vcs[$id = spl_object_id($targets[array_key_first($targets)])]) || $this->closing_vcs[$id] !== $packet->windowId){
+				$target = $targets[array_key_first($targets)];
+				if(
+					$packet->server && /* initiated by server */
+					($player = $target->getPlayer()) !== null &&
+					($current = $this->player_manager->getNullable($player)?->current)?->graphic instanceof VirtualInvMenuGraphic &&
+					$packet->windowId === $current->window_id
+				){
+					$packets[$index] = VirtualContainerClosePacket::create($packet->windowId, VirtualContainerCloseRequestKind::REQUEST, VirtualContainerCloseCause::SERVER_REQUESTED);
+					$event->setPackets($packets);
+					$this->closing_vcs[spl_object_id($target)] = $packet->windowId;
+					continue;
+				}
+				if(!isset($this->closing_vcs[$id = spl_object_id($target)]) || $this->closing_vcs[$id] !== $packet->windowId){
 					continue;
 				}
 				$packets[$index] = VirtualContainerClosePacket::create($packet->windowId, VirtualContainerCloseRequestKind::CONFIRMED, VirtualContainerCloseCause::UNKNOWN);

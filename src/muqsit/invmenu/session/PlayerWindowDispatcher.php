@@ -38,8 +38,9 @@ final class PlayerWindowDispatcher{
 			if($this->result !== null){
 				return;
 			}
+			$inventory = $this->info->menu->getInventory();
 			$success = $success && $this->registerContainerOpenCallbacks();
-			$success = $success && $this->info->graphic->sendInventory($this->session->player, $this->info->menu->getInventory());
+			$success = $success && $this->info->graphic->sendInventory($this->session->player, $inventory);
 			if($success){
 				$this->session->current = $this->info;
 			}else{
@@ -60,6 +61,7 @@ final class PlayerWindowDispatcher{
 				return null;
 			}
 
+			$this->info->window_id = $this->session->player->getNetworkSession()->getInvManager()?->getWindowId($inventory);
 			$callbacks->remove($this->container_open_callback);
 			$this->container_open_callback = null;
 
