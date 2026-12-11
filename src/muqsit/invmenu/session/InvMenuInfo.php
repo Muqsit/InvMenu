@@ -9,6 +9,8 @@ use muqsit\invmenu\type\graphic\InvMenuGraphic;
 
 final class InvMenuInfo{
 
+	public ?int $window_id = null;
+
 	public function __construct(
 		readonly public InvMenu $menu,
 		readonly public InvMenuGraphic $graphic,

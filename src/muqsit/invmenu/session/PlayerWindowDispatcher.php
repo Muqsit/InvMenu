@@ -60,6 +60,7 @@ final class PlayerWindowDispatcher{
 				return null;
 			}
 
+			$this->info->window_id = $this->session->player->getNetworkSession()->getInvManager()?->getWindowId($inventory);
 			$callbacks->remove($this->container_open_callback);
 			$this->container_open_callback = null;
 
