@@ -21,6 +21,6 @@ final class VirtualInvMenuGraphicNetworkTranslator implements InvMenuGraphicNetw
 
 	public function translate(PlayerSession $session, InvMenuInfo $current, ContainerOpenPacket $packet) : VirtualContainerOpenPacket{
 		$slots = array_fill(0, $this->size, new ItemStackWrapper(0, ItemStack::null()));
-		return VirtualContainerOpenPacket::create($packet->windowId, $packet->windowId, $this->title, $slots);
+		return VirtualContainerOpenPacket::create($packet->windowId, $packet->windowId, $current->graphic_name ?? $this->title, $slots);
 	}
 }
