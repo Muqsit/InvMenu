@@ -85,7 +85,7 @@ final class PlayerWindowDispatcher{
 
 			// finish after InventoryManager sends open packet and registers inventory
 			$this->task_handler = InvMenuHandler::defer(fn() => $this->setResult($this->session->player->isConnected() && $this->session->current === $this->info));
-			return $packets;
+			return $this->info->open_packets = $packets;
 		};
 		// Take priority over other container open callbacks.
 		// PocketMine's default container open callback disallows any BlockInventory

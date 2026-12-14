@@ -14,16 +14,19 @@ use pocketmine\event\server\DataPacketDecodeEvent;
 use pocketmine\event\server\DataPacketReceiveEvent;
 use pocketmine\event\server\DataPacketSendEvent;
 use pocketmine\inventory\transaction\action\SlotChangeAction;
+use pocketmine\network\mcpe\InventoryManager;
 use pocketmine\network\mcpe\protocol\ContainerClosePacket;
 use pocketmine\network\mcpe\protocol\ItemStackRequestPacket;
 use pocketmine\network\mcpe\protocol\ItemStackResponsePacket;
 use pocketmine\network\mcpe\protocol\NetworkStackLatencyPacket;
+use pocketmine\network\mcpe\protocol\types\inventory\ContainerIds;
 use pocketmine\network\mcpe\protocol\types\inventory\ContainerUIIds;
 use pocketmine\network\mcpe\protocol\types\inventory\FullContainerName;
 use pocketmine\network\mcpe\protocol\types\inventory\stackrequest\ItemStackRequestSlotInfo;
 use pocketmine\network\mcpe\protocol\types\VirtualContainerCloseCause;
 use pocketmine\network\mcpe\protocol\types\VirtualContainerCloseRequestKind;
 use pocketmine\network\mcpe\protocol\VirtualContainerClosePacket;
+use pocketmine\utils\Binary;
 use ReflectionClass;
 use ReflectionProperty;
 use function count;
@@ -98,6 +101,30 @@ final class InvMenuEventHandler implements Listener{
 			$player = $event->getOrigin()->getPlayer();
 			if($player !== null){
 				$this->player_manager->getNullable($player)?->network->notify($packet->timestamp);
+			}
+		}elseif($packet instanceof ContainerClosePacket){
+			/**
+			 * A /command that runs InvMenu::TYPE_HOPPER->send($p) will very likely fail v26.70 onwards due to the
+			 * client's chat UI remaining open for slightly longer. Client sends server failure ACKs (albeit in a
+			 * weird way) which we can use as a safe retry mechanism.
+			 *
+			 * @see InventoryManager::onClientRemoveWindow() notes this behaviour.
+			 */
+			if(
+				!$packet->server &&
+				Binary::signByte($packet->windowId) === ContainerIds::NONE &&
+				($player = ($origin = $event->getOrigin())->getPlayer()) !== null &&
+				($current = $this->player_manager->getNullable($player)?->current) !== null &&
+				$current->window_id !== null &&
+				($inventory = $current->menu->getInventory()) === $player->getCurrentWindow() &&
+				($manager = $origin->getInvManager())?->getWindowId($inventory) === $current->window_id &&
+				$current->retries --> 0
+			){
+				$event->cancel();
+				foreach($current->open_packets as $open_packet){
+					$origin->sendDataPacket($open_packet);
+				}
+				$manager->syncContents($inventory);
 			}
 		}
 	}
