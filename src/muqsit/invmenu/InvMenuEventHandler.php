@@ -79,19 +79,16 @@ final class InvMenuEventHandler implements Listener{
 				}
 			}
 		}elseif($packet instanceof ItemStackRequestPacket){
-			$player = $event->getOrigin()->getPlayer();
-			if($player !== null && $this->player_manager->getNullable($player)?->current?->graphic instanceof VirtualInvMenuGraphic){
-				foreach($packet->getRequests() as $request){
-					foreach($request->getActions() as $action){
-						static $_action_properties = [];
-						$_properties = ($_action_properties[$action::class] ??= (new ReflectionClass($action))->getProperties());
-						foreach($_properties as $property){
-							$value = $property->getValue($action);
-							if($value instanceof ItemStackRequestSlotInfo){
-								$name = $value->getContainerName();
-								if($name->getContainerId() === ContainerUIIds::VIRTUAL_CONTAINER){
-									$this->_fcn_container_id->setValue($name, ContainerUIIds::LEVEL_ENTITY);
-								}
+			foreach($packet->getRequests() as $request){
+				foreach($request->getActions() as $action){
+					static $_action_properties = [];
+					$_properties = ($_action_properties[$action::class] ??= (new ReflectionClass($action))->getProperties());
+					foreach($_properties as $property){
+						$value = $property->getValue($action);
+						if($value instanceof ItemStackRequestSlotInfo){
+							$name = $value->getContainerName();
+							if($name->getContainerId() === ContainerUIIds::VIRTUAL_CONTAINER){
+								$this->_fcn_container_id->setValue($name, ContainerUIIds::LEVEL_ENTITY);
 							}
 						}
 					}
